@@ -7,6 +7,7 @@ into screen pixels and exposes only the points the rest of the app cares about.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import dist
 from typing import Optional
 
 import cv2
@@ -60,8 +61,9 @@ class LandmarkSmoother:
 
         smoothed: list[Point] = []
         for old, new in zip(self.previous, points):
-            x = int(old[0] * (1 - self.factor) + new[0] * self.factor)
-            y = int(old[1] * (1 - self.factor) + new[1] * self.factor)
+            weight = min(0.9, self.factor + dist(old, new) / 80)
+            x = round(old[0] + weight * (new[0] - old[0]))
+            y = round(old[1] + weight * (new[1] - old[1]))
             smoothed.append((x, y))
 
         self.previous = smoothed
@@ -90,11 +92,14 @@ class HandTracker:
 
     def process(self, frame: np.ndarray) -> tuple[list[HandData], object]:
         height, width = frame.shape[:2]
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        preview = cv2.resize(frame, (width // 2, height // 2), interpolation=cv2.INTER_AREA)
+        rgb = cv2.cvtColor(preview, cv2.COLOR_BGR2RGB)
+        rgb.flags.writeable = False
         results = self.hands.process(rgb)
         tracked: list[HandData] = []
 
         if not results.multi_hand_landmarks:
+            self.smoothers.clear()
             return tracked, results
 
         handedness_results = results.multi_handedness or []
@@ -110,7 +115,7 @@ class HandTracker:
             confidence = 0.0
             if index < len(handedness_results):
                 classification = handedness_results[index].classification[0]
-                label = classification.label
+                label = "Left" if classification.label == "Right" else "Right"
                 confidence = classification.score
 
             tracked.append(
@@ -128,13 +133,16 @@ class HandTracker:
         self, points: list[Point], handedness: str
     ) -> tuple[bool, bool, bool, bool, bool]:
         thumb_is_open = points[4][0] > points[3][0]
-        if handedness == "Right":
+        if handedness == "Left":
             thumb_is_open = points[4][0] < points[3][0]
 
-        finger_tips = [8, 12, 16, 20]
-        finger_pips = [6, 10, 14, 18]
+        wrist = points[0]
         fingers = [thumb_is_open]
-        fingers.extend(points[tip][1] < points[pip][1] for tip, pip in zip(finger_tips, finger_pips))
+        for tip in (8, 12, 16, 20):
+            base, pip = points[tip - 3], points[tip - 2]
+            margin = 0.25 * dist(base, pip)
+            fingers.append(dist(wrist, points[tip]) > dist(wrist, pip) + margin
+                           and dist(base, points[tip]) > 1.35 * dist(base, pip))
         return tuple(fingers)  # type: ignore[return-value]
 
     def draw_landmarks(self, frame: np.ndarray, results: object) -> None:

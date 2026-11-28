@@ -33,7 +33,6 @@ class CameraStream:
         while self.running:
             success, frame = self.capture.read()
             if success:
-                frame = cv2.flip(frame, 1)
                 with self.lock:
                     self.frame = frame
             else:
@@ -41,7 +40,9 @@ class CameraStream:
 
     def read(self) -> Optional[np.ndarray]:
         with self.lock:
-            return None if self.frame is None else self.frame.copy()
+            frame = self.frame
+            self.frame = None
+            return frame
 
     def stop(self) -> None:
         self.running = False

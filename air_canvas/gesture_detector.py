@@ -29,7 +29,7 @@ class GestureDetector:
     def detect(self, fingers: tuple[bool, bool, bool, bool, bool]) -> Gesture:
         thumb, index, middle, ring, pinky = fingers
 
-        if index and not thumb and not middle and not ring and not pinky:
+        if index and not middle and not ring and not pinky:
             return Gesture(fingers, GestureMode.DRAWING)
         if index and middle and not ring and not pinky:
             return Gesture(fingers, GestureMode.SELECTING)

@@ -51,8 +51,10 @@ class CanvasManager:
 
     def erase_at(self, point: Point, radius: int) -> None:
         self.begin_stroke()
-        cv2.circle(self.layer, point, radius, (0, 0, 0), -1, cv2.LINE_AA)
-        cv2.circle(self.mask, point, radius, 0, -1, cv2.LINE_AA)
+        start = self.last_point or point
+        cv2.line(self.layer, start, point, (0, 0, 0), 2 * radius)
+        cv2.line(self.mask, start, point, 0, 2 * radius)
+        self.last_point = point
 
     def clear(self) -> None:
         self.push_history()
@@ -62,8 +64,7 @@ class CanvasManager:
 
     def composite(self, frame: np.ndarray) -> np.ndarray:
         output = frame.copy()
-        visible = self.mask > 0
-        output[visible] = self.layer[visible]
+        cv2.copyTo(self.layer, self.mask, output)
         return output
 
     def push_history(self) -> None:

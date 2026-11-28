@@ -18,3 +18,10 @@ drawings/
 .DS_Store
 Thumbs.db
 
+
+*.dpapi
+.env
+.env.*
+air_canvas/assets/models/*
+!air_canvas/assets/models/classes.txt
+!air_canvas/assets/models/held-labels.npz

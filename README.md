@@ -6,6 +6,20 @@ AirCanvas Pro is a webcam-based drawing app built with **Python**, **OpenCV**, *
 
 The goal of this project is simple: make computer vision feel playful, useful, and easy to understand.
 
+## Desktop recognition and captions
+
+Use Python 3.10 or 3.11. Install the requirements, then run the model setup once for offline recognition and fallback.
+
+```sh
+python -m pip install -r requirements.txt
+python setup_models.py
+python -m air_canvas.main
+```
+
+For cloud recognition, set the environment variable `GEMINI_API_KEY` before launching. In this mode the app sends speech clips and cropped object images to Google. Model downloads and credentials stay on your computer.
+
+Hold your fingertip over a toolbar button or click it. The side panel shows the selected tool and lets you choose brush size. Press **O** to scan the center, **M** to switch microphones, and **L** to change the subtitle language. Spoken captions appear in the bottom bar.
+
 ## Preview
 
 Use your webcam, raise a finger, and start drawing.

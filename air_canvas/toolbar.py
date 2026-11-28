@@ -94,6 +94,7 @@ class Toolbar:
         selected_size: int,
         eraser_size: int,
         cursor: Optional[Point],
+        eraser_selected: bool = False,
     ) -> None:
         self.layout(frame.shape[1])
         self._draw_background(frame)
@@ -112,11 +113,11 @@ class Toolbar:
             )
 
         for button in self.buttons:
-            self._draw_button(frame, button, selected_color, selected_size)
+            self._draw_button(frame, button, selected_color, selected_size, eraser_selected)
 
         cv2.putText(
             frame,
-            f"AI Air Canvas Pro  |  Eraser {eraser_size}px",
+            "Hold to select",
             (18, 91),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.48,
@@ -131,17 +132,21 @@ class Toolbar:
         button: Button,
         selected_color: str,
         selected_size: int,
+        eraser_selected: bool,
     ) -> None:
         x, y, width, height = button.rect
         is_selected = (
             button.action.kind == "color"
+            and not eraser_selected
             and button.action.value == selected_color
             or button.action.kind == "size"
+            and not eraser_selected
             and button.action.value == selected_size
+            or button.action.kind == "eraser" and eraser_selected
         )
         is_hovered = self.hovered is button
-        border = (0, 210, 255) if is_selected else (86, 92, 112)
-        fill = (58, 68, 90) if is_hovered else (30, 34, 46)
+        border = (15, 142, 255) if is_selected else (86, 92, 112)
+        fill = (58, 68, 90) if is_hovered else (37, 34, 34)
         thickness = 3 if is_selected or is_hovered else 1
 
         self._rounded_rect(frame, (x + 2, y + 3, width, height), (5, 7, 12), -1, 12)
@@ -149,7 +154,7 @@ class Toolbar:
         self._rounded_rect(frame, button.rect, border, thickness, 12)
 
         if is_selected:
-            cv2.line(frame, (x + 12, y + height - 5), (x + width - 12, y + height - 5), (0, 210, 255), 2, cv2.LINE_AA)
+            cv2.line(frame, (x + 12, y + height - 5), (x + width - 12, y + height - 5), (15, 142, 255), 2, cv2.LINE_AA)
 
         if button.color is not None:
             center = (x + width // 2, y + height // 2)
@@ -166,10 +171,10 @@ class Toolbar:
         cv2.putText(frame, label, (text_x, text_y), cv2.FONT_HERSHEY_SIMPLEX, scale, (238, 242, 248), 1, cv2.LINE_AA)
 
     def _draw_background(self, frame: np.ndarray) -> None:
-        overlay = frame.copy()
-        cv2.rectangle(overlay, (0, 0), (frame.shape[1], self.height), (11, 14, 23), -1)
-        cv2.addWeighted(overlay, 0.82, frame, 0.18, 0, frame)
-        cv2.line(frame, (0, self.height - 1), (frame.shape[1], self.height - 1), (0, 210, 255), 1, cv2.LINE_AA)
+        region = frame[:self.height]
+        overlay = np.full_like(region, (20, 18, 18))
+        cv2.addWeighted(overlay, 0.82, region, 0.18, 0, region)
+        cv2.line(frame, (0, self.height - 1), (frame.shape[1], self.height - 1), (15, 142, 255), 1, cv2.LINE_AA)
         cv2.line(frame, (0, self.height - 4), (frame.shape[1], self.height - 4), (45, 53, 75), 1, cv2.LINE_AA)
 
     def _rounded_rect(
@@ -208,7 +213,16 @@ class Toolbar:
         for button in self.buttons:
             if button.contains(point):
                 return button
-        return None
+        # Give the visible gaps to the nearest button, for both pointer inputs.
+        px,py = point
+        nearby = []
+        for button in self.buttons:
+            x,y,w,h = button.rect
+            dx = max(x-px,0,px-x-w)
+            dy = max(y-py,0,py-y-h)
+            if dx <= 5 and dy <= 10:
+                nearby.append((dx*dx+dy*dy,button))
+        return min(nearby,key=lambda entry: entry[0])[1] if nearby else None
 
     def action_at(self, point: Point) -> Optional[ToolbarAction]:
         button = self.hit_test(point)
